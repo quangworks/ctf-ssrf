@@ -1,0 +1,81 @@
+# docker-compose.yml
+# Không còn khai báo `version:` — Docker Compose v2+ đã bỏ key này và sẽ cảnh báo.
+#
+# Có 2 service web chạy SONG SONG để tiện so sánh trong báo cáo:
+#   - web-dmz         :5000  -> app.py         (bản CỐ TÌNH có lỗ hổng)
+#   - web-dmz-patched :5001  -> app_patched.py (bản đã vá)
+
+networks:
+  dmz-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+  internal-net:
+    driver: bridge
+    internal: true          # không có route ra ngoài internet -> mô phỏng mạng nội bộ cô lập
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+
+services:
+  web-dmz:
+    build: ./web-dmz
+    container_name: web-dmz
+    ports:
+      - "5000:5000"          # đây là service duy nhất public ra ngoài (giống Internet-facing server)
+    networks:
+      dmz-net:
+        ipv4_address: 172.20.0.10
+      internal-net:
+        ipv4_address: 172.21.0.10   # web-dmz có chân trong cả 2 mạng -> điểm pivot cho SSRF
+    environment:
+      - FLASK_ENV=development
+    healthcheck:
+      # Dùng python có sẵn trong image (python:3.11-slim không có curl/wget).
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:5000/', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  web-dmz-patched:
+    build: ./web-dmz
+    container_name: web-dmz-patched
+    # Override CMD trong Dockerfile -> không cần sửa file khi muốn demo bản vá.
+    command: ["python", "app_patched.py"]
+    ports:
+      - "5001:5000"
+    networks:
+      dmz-net:
+        ipv4_address: 172.20.0.11
+      internal-net:
+        ipv4_address: 172.21.0.11   # cũng có chân ở internal-net, nhưng /fetch đã chặn private IP
+    environment:
+      - FLASK_ENV=development
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:5000/', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    # KHÔNG depends_on web-dmz: hai service độc lập nhau (chỉ dùng chung build
+    # context), nên cho khởi động song song để `up` nhanh hơn một nhịp.
+    restart: unless-stopped
+
+  internal-service:
+    build: ./internal-service
+    container_name: internal-service
+    networks:
+      internal-net:
+        ipv4_address: 172.21.0.20
+    # KHÔNG map port ra host -> không thể truy cập trực tiếp từ bên ngoài Docker network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+

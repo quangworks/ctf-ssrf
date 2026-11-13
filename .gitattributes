@@ -1,0 +1,23 @@
+# Chuẩn hoá line ending: giữ LF trong repo bất kể hệ điều hành của người clone.
+# Lý do: docs/report/build_pdf.sh là shell script — nếu bị CRLF thì trên
+# Linux/WSL/macOS bash sẽ báo "\r: command not found" và script chết.
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+Dockerfile text eol=lf
+.gitignore text eol=lf
+
+# File nhị phân: không đụng tới
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.pdf   binary
+*.zip   binary

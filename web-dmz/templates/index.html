@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>URL Preview Service</title>
+  <style>
+    body { font-family: sans-serif; max-width: 640px; margin: 40px auto; }
+    input[type=text] { width: 80%; padding: 8px; }
+    button { padding: 8px 16px; }
+    pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h2>URL Preview Service</h2>
+  <p>Nhập một URL để server lấy nội dung xem trước giúp bạn.</p>
+  <form id="fetch-form">
+    <input type="text" id="url" name="url" placeholder="https://example.com" />
+    <button type="submit">Preview</button>
+  </form>
+  <pre id="result"></pre>
+
+  <script>
+    document.getElementById("fetch-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = document.getElementById("url").value;
+      const res = await fetch("/fetch?url=" + encodeURIComponent(url));
+      const data = await res.json();
+      document.getElementById("result").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
